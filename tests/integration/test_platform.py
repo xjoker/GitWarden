@@ -215,7 +215,16 @@ def test_lists_all_webhook_scopes_without_saving_secrets(forge, tmp_path):
         forge.store, forge.data, task, forge.access_id, "backups", unique("with-hooks")
     )
     detail = forge.store.get_target(target)["last_detail"]
-    assert '"organization"' in detail and '"system"' in detail
+    rendered = render(detail, "en")
+    assert "provision.webhook_found" in detail
+    assert "provision.scope.organization" in detail
+    assert '"organization"' not in detail and '"system"' not in detail
+    assert "organization" in rendered
     assert "hook-secret" not in detail and forge.token not in detail
-    if forge.kind == "forgejo":
-        assert "Check default webhooks" in render(detail, "en")
+    assert "hook-secret" not in rendered and forge.token not in rendered
+    if forge.kind == "gitea":
+        assert "provision.scope.system" in detail
+        assert "system" in rendered
+    else:
+        assert "provision.webhook_notice_forgejo" in detail
+        assert "Check default webhooks" in rendered

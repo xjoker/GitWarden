@@ -135,7 +135,7 @@ def forge(request, platforms, tmp_path):
     store = Store(tmp_path / "data")
     cred = store.add_cred("test-token", "https", username="gwadmin", secret=env.token)
     instance = store.add_instance(env.kind, env.kind, env.url)
-    access = store.add_access(instance, env.kind, cred)
+    access = store.add_access(instance, env.kind, cred, auto_enable=True)
     return PlatformEnvironment(
         **vars(env), store=store, instance_id=instance, access_id=access, data=tmp_path / "data"
     )

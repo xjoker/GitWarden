@@ -66,8 +66,12 @@ def test_owners_scope_reads_org_and_user_and_applies_filters(forge):
 
     result = discover(forge.store, access)
 
-    assert task_for_repo(forge.store, org_private["id"])["access_id"] == access
-    assert task_for_repo(forge.store, user_private["id"])["access_id"] == access
+    org_task = task_for_repo(forge.store, org_private["id"])
+    user_task = task_for_repo(forge.store, user_private["id"])
+    assert org_task["access_id"] == access
+    assert user_task["access_id"] == access
+    assert org_task["enabled"] == 0
+    assert user_task["enabled"] == 0
     assert not any(t["platform_repo_id"] == org_public["id"] for t in forge.store.list_tasks())
     assert not any(t["platform_repo_id"] == org_archived["id"] for t in forge.store.list_tasks())
     assert not any(t["platform_repo_id"] == fork["id"] for t in forge.store.list_tasks())
@@ -127,6 +131,7 @@ def test_permission_loss_marks_not_visible_and_deleted_source_becomes_source_gon
         unique("restricted-access"),
         alice_cred,
         scope_mode="all",
+        auto_enable=True,
     )
     source = make_source(tmp_path / "source")
     commit(source, "initial")
