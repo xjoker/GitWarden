@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 20261202.2 — 2026-12-02
+
+Sync Gitea and Forgejo integration tests with 20261202.1 defaults and localized webhook summaries to unblock CI and release image publishing.
+
+- Pass `auto_enable=True` explicitly in integration fixtures and test cases that verify auto-enabled discovery, and assert that new accesses default to `auto_enable=False`.
+- Update `test_lists_all_webhook_scopes_without_saving_secrets` to assert localized `provision.webhook_*` / `provision.scope.*` markers, English rendered summaries, and secret redaction instead of legacy raw JSON substrings.
+
 ## 20261202.1 — 2026-12-02
 
 WebUI layout, workflow, platform target-only mode, audit log, and responsive polish (GW-01 through GW-11).
