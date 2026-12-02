@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+## 20261202.1 — 2026-12-02
+
+WebUI layout, workflow, platform target-only mode, audit log, and responsive polish (GW-01 through GW-11).
+
+- Fix `/platforms` "Add instance" expansion pushing `<h1>` downward by changing `.page-header` alignment to `flex-start` and moving the add-instance `<details>` card out of the header flex row with ample width (`>= 340px`).
+- Fix `/tasks/new` steps 2 and 3 Enter-key submission by placing the primary forward submit button first in DOM order while keeping "Back" visually on the left.
+- Replace raw webhook JSON in platform target provisioning notices with localized human-readable summaries and render empty webhook checks as a neutral collapsible info notice instead of a red paused/error alert during initial sync.
+- Add an explicit "Backup targets only (no source discovery)" mode (`discover_enabled`) for platform accesses with SQLite schema migration, default `auto_enable` to off for new accesses, and place "Preview with these rules" before "Save and apply" in the access editor.
+- Record `task.create` activity entries only when a task is actually created in the database (excluding wizard step transitions) and localize activity log status details (`success` / `status=NNN`).
+- Unify overview "Needs attention" and "Incomplete backups" counts to exclude disabled/excluded tasks, add header spacing and pure-CSS `:has()` Owners hiding on `/platforms?access_id=`, downgrade healthy target actions from primary "Retry" to secondary "Sync now" while removing duplicate task detail entry points, and fix `.secondary:hover` / `.danger:hover` text contrast.
+- Improve `/logs` readability (run-type fallback for empty messages, `nowrap` timestamps, remove stray `+` on run log summaries, clean 0-record pagination), replace the 2-step language dropdown with a zero-JS one-click `EN | 中文` button group, compact the `<= 850px` narrow header to two rows with `nowrap` table cells/buttons, and polish wizard labels, single-access preselection, single-page pagination, and idle bulk bar styling.
+
 ## 20261122.1 — 2026-11-22
 
 Production hardening for constrained hosts, dual-mode HTTPS/HTTP authentication, sync/SQLite performance optimizations, and WebUI fixes.
