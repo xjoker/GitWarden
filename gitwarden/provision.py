@@ -1,12 +1,43 @@
 """创建并加固一对全新目标仓；失败时保留已创建的仓库供管理员处理。"""
 
-import json
 from pathlib import Path
 
 from gitwarden import runner
 from gitwarden.db import Store
 from gitwarden.i18n import msg
 from gitwarden.platform import PlatformError, client_from_store
+
+
+def format_webhook_summary(
+    hooks: dict[str, dict[str, list[dict[str, object]]]],
+    *,
+    forgejo: bool = False,
+) -> str:
+    """Format webhook inspection results as human-readable localized text (never raw JSON)."""
+    entries: list[str] = []
+    for repo_name, scopes in hooks.items():
+        for scope, rows in scopes.items():
+            if not rows:
+                continue
+            scope_label = (
+                msg(f"provision.scope.{scope}")
+                if scope in ("repository", "organization", "system")
+                else scope
+            )
+            for hook in rows:
+                hook_type = str(hook.get("type") or "webhook")
+                hook_id = hook.get("id")
+                ident = f"#{hook_id} {hook_type}" if hook_id is not None else hook_type
+                state = msg(
+                    "provision.webhook_active"
+                    if hook.get("active")
+                    else "provision.webhook_inactive"
+                )
+                entries.append(f"{repo_name} (" + scope_label + f": {ident}, " + state + ")")
+    if not entries:
+        return msg("provision.webhook_none_forgejo" if forgejo else "provision.webhook_none")
+    prefix = msg("provision.webhook_notice_forgejo") if forgejo else ""
+    return prefix + msg("provision.webhook_found", count=len(entries)) + "; ".join(entries)
 
 
 def provision_target(
@@ -62,10 +93,8 @@ def provision_target(
             access["cred_id"],
         )
         runner.bind_target(store, data_dir, target_id)
-        notice = msg("provision.webhook_notice")
-        if instance["kind"] == "forgejo":
-            notice = msg("provision.webhook_notice_forgejo") + notice
-        store.set_target_status(target_id, None, notice + json.dumps(hooks, ensure_ascii=False))
+        summary = format_webhook_summary(hooks, forgejo=instance["kind"] == "forgejo")
+        store.set_target_status(target_id, None, summary)
         return target_id
     except Exception as exc:
         detail = str(exc)

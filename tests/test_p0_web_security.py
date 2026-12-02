@@ -260,8 +260,8 @@ def test_security_headers_and_strict_csp_without_inline_handlers(config):
         assert detail.status_code == 200
         assert not re.search(r"\son[a-z]+\s*=", detail.text, re.I)
         assert "<script" not in detail.text.lower()
-        assert 'href="#edit"' in detail.text
-        assert 'href="#add-target"' in detail.text
+        assert 'id="edit"' in detail.text
+        assert 'id="add-target"' in detail.text
 
 
 def test_lifespan_cleans_up_stale_work_entries_and_ignores_missing(config):

@@ -37,7 +37,8 @@ CREATE TABLE IF NOT EXISTS accesses(id INTEGER PRIMARY KEY,
     include_private INTEGER NOT NULL DEFAULT 1,
     rule_mode TEXT NOT NULL DEFAULT 'exclude' CHECK(rule_mode IN ('exclude','include')),
     patterns TEXT NOT NULL DEFAULT '[]',
-    auto_enable INTEGER NOT NULL DEFAULT 1,
+    discover_enabled INTEGER NOT NULL DEFAULT 1,
+    auto_enable INTEGER NOT NULL DEFAULT 0,
     detailed_default INTEGER NOT NULL DEFAULT 0,
     default_sync_interval_minutes INTEGER NOT NULL DEFAULT 60,
     discover_interval_minutes INTEGER NOT NULL DEFAULT 60,
@@ -137,6 +138,7 @@ _ACCESS_FIELDS = {
     "include_private",
     "rule_mode",
     "patterns",
+    "discover_enabled",
     "auto_enable",
     "detailed_default",
     "default_sync_interval_minutes",
@@ -210,6 +212,15 @@ class Store:
         with closing(self._connect()) as conn:
             conn.execute("PRAGMA journal_mode=WAL")
             conn.executescript(SCHEMA)
+            self._migrate(conn)
+
+    @staticmethod
+    def _migrate(conn: sqlite3.Connection) -> None:
+        cols = {row["name"] for row in conn.execute("PRAGMA table_info(accesses)")}
+        if "discover_enabled" not in cols:
+            conn.execute(
+                "ALTER TABLE accesses ADD COLUMN discover_enabled INTEGER NOT NULL DEFAULT 1"
+            )
 
     def _connect(self) -> sqlite3.Connection:
         conn = sqlite3.connect(self.path, timeout=30)
@@ -368,7 +379,8 @@ class Store:
         include_private: bool = True,
         rule_mode: str = "exclude",
         patterns: list[str] | None = None,
-        auto_enable: bool = True,
+        discover_enabled: bool = True,
+        auto_enable: bool = False,
         detailed_default: bool = False,
         default_sync_interval_minutes: int = 60,
         discover_interval_minutes: int = 60,
@@ -390,10 +402,10 @@ class Store:
         )
         return self._exec(
             "INSERT INTO accesses(instance_id,name,cred_id,scope_mode,owners,include_forks,"
-            "include_archived,include_public,include_private,rule_mode,patterns,auto_enable,"
-            "detailed_default,default_sync_interval_minutes,discover_interval_minutes,"
+            "include_archived,include_public,include_private,rule_mode,patterns,discover_enabled,"
+            "auto_enable,detailed_default,default_sync_interval_minutes,discover_interval_minutes,"
             "next_discovery_at,consecutive_failures,recent_durations,last_discovery_at,"
-            "last_discovery_summary) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            "last_discovery_summary) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (
                 instance_id,
                 name,
@@ -406,6 +418,7 @@ class Store:
                 int(include_private),
                 rule_mode,
                 _json_value(patterns or []),
+                int(discover_enabled),
                 int(auto_enable),
                 int(detailed_default),
                 default_sync_interval_minutes,
@@ -456,6 +469,7 @@ class Store:
             "include_archived",
             "include_public",
             "include_private",
+            "discover_enabled",
             "auto_enable",
             "detailed_default",
         ):

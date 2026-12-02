@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import urlencode
@@ -10,6 +11,7 @@ from fastapi import Request
 from fastapi.responses import HTMLResponse
 
 from gitwarden import logs
+from gitwarden.i18n import LANG_COOKIE, language_for_cookie, translate
 from gitwarden.web import CsrfToken
 
 PAGE_SIZE = 20
@@ -133,13 +135,43 @@ def _run_view(store, row: dict[str, Any], secrets: list[str], redact) -> dict[st
         for key in ("ref", "kind", "old", "new"):
             item[key] = _safe(item.get(key), secrets, redact)
         run["refs"].append(item)
+    step_names = {s["step"] for s in run["steps"] if s.get("step")}
+    if run.get("initial_backup"):
+        run["fallback_label_key"] = "tasks.run.initial_backup"
+    elif step_names and step_names == {"audit"}:
+        run["fallback_label_key"] = "logs.run_type.audit"
+    else:
+        run["fallback_label_key"] = "logs.run_type.sync"
     return run
 
 
-def _activity_view(row: dict[str, Any], secrets: list[str], redact) -> dict[str, Any]:
+_SUCCESS_DETAIL_RE = re.compile(r"^success(?:\s*·\s*(.*))?$")
+_STATUS_DETAIL_RE = re.compile(r"^status=(\d+)(?:\s*·\s*(.*))?$")
+
+
+def _localize_activity_detail(detail: str | None, lang: str) -> str | None:
+    if not detail:
+        return detail
+    match = _SUCCESS_DETAIL_RE.match(detail)
+    if match:
+        label = translate("logs.activity_detail.success", lang)
+        rest = match.group(1)
+        return f"{label} · {rest}" if rest else label
+    match = _STATUS_DETAIL_RE.match(detail)
+    if match:
+        label = translate("logs.activity_detail.http_status", lang, code=match.group(1))
+        rest = match.group(2)
+        return f"{label} · {rest}" if rest else label
+    return detail
+
+
+def _activity_view(
+    row: dict[str, Any], secrets: list[str], redact, lang: str = "en"
+) -> dict[str, Any]:
     activity = dict(row)
     for key in ("action", "object", "detail", "ip"):
         activity[key] = _safe(activity.get(key), secrets, redact)
+    activity["detail"] = _localize_activity_detail(activity.get("detail"), lang)
     activity["action_key"] = _activity_key(row.get("action"))
     return activity
 
@@ -216,6 +248,7 @@ def logs_page(
             else None
         )
     else:
+        lang = language_for_cookie(request.cookies.get(LANG_COOKIE))
         rows, total = logs.query_activity(
             store,
             category=selected_category or None,
@@ -223,7 +256,7 @@ def logs_page(
             page=page_number,
             page_size=PAGE_SIZE,
         )
-        context["activity"] = [_activity_view(row, secrets, _redact) for row in rows]
+        context["activity"] = [_activity_view(row, secrets, _redact, lang) for row in rows]
         context["total"] = total
         context["kind_key"] = "logs.activity"
         context["previous_url"] = (

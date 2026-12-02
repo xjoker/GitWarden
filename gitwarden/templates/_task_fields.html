@@ -24,7 +24,7 @@
     </select>
   </label>
   <label class="field" for="task-interval">
-    {{ t('field.interval') }}
+    {{ t('task.interval_minutes') }}
     <input id="task-interval" name="interval_minutes" type="number" min="{{ min_sync_minutes }}" step="1" required
            value="{{ values['interval_minutes'] }}">
     <span class="hint">{{ t('wizard.interval_hint', minimum=min_sync_minutes) }}</span>

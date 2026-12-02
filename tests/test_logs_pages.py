@@ -96,7 +96,8 @@ def test_logs_search_sql_injection_string_does_not_return_all_rows(tmp_path):
 
     assert response.status_code == 200
     assert 'data-run-id="' not in response.text
-    assert "Showing 0–0 of 0" in response.text
+    assert "0 runs" in response.text
+    assert "Showing 0–0" not in response.text
 
 
 def test_logs_expands_steps_refs_and_raw_in_nested_details(tmp_path):

@@ -1,6 +1,10 @@
 {% extends "base.html" %}
 {% block title %}{{ task['name'] }}{% endblock %}
 {% block content %}
+<style>
+.webhook-notice>summary{padding:0;font-weight:500}
+.webhook-body{margin-top:8px;font-size:13px}
+</style>
 <div class="stack">
   <a href="/">← {{ t('task.back_overview') }}</a>
   {% if error %}<div class="notice error" role="alert">{{ error }}</div>{% endif %}
@@ -32,7 +36,6 @@
     </div>
     <div class="actions">
       <form method="post" action="/tasks/{{ task['id'] }}/run" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit">{{ t('common.action.run_now') }}</button></form>
-      <a class="btn secondary" href="#edit">{{ t('task.edit') }}</a>
       <form method="post" action="/tasks/{{ task['id'] }}/detailed" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="enabled" value="{{ 0 if task['detailed_logging'] else 1 }}"><button type="submit" class="secondary">{{ t('task.detailed_on') if not task['detailed_logging'] else t('task.detailed_off') }}</button></form>
       <form method="post" action="/tasks/{{ task['id'] }}/toggle" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="enabled" value="{{ 0 if task['enabled'] else 1 }}"><button type="submit" class="secondary">{{ t('task.disable') if task['enabled'] else t('task.enable') }}</button></form>
     </div>
@@ -41,7 +44,6 @@
   <section class="stack" aria-labelledby="targets">
     <div class="row" style="justify-content:space-between">
       <h2 id="targets">{{ t('task.targets') }}</h2>
-      <a class="btn secondary small" href="#add-target">{{ t('task.add_target') }}</a>
     </div>
     <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(380px,100%),1fr))">
       {% for target in targets %}
@@ -51,15 +53,15 @@
           <span class="pill {{ target['status_class'] }}">{{ t(target['status_key']) }}</span>
         </div>
         <div class="triple">
-          <div class="metric{% if target['attention'] %} error{% endif %}"><small>{{ t('task.mirror') }}</small><strong>{{ t('task.mirror_out_of_sync') if target['attention'] else t('task.mirror_in_sync') }}</strong></div>
+          <div class="metric{% if target['attention'] %} error{% endif %}"><small>{{ t('task.mirror') }}</small><strong>{% if target['attention'] %}{{ t('task.mirror_out_of_sync') }}{% elif target['syncing'] %}{{ t('task.mirror_syncing') }}{% elif target['pending'] %}{{ t('task.mirror_pending') }}{% else %}{{ t('task.mirror_in_sync') }}{% endif %}</strong></div>
           <div class="metric{% if target['attention'] %} error{% endif %}"><small>{{ t('task.history') }}</small><strong>{{ target['history_count'] }}{% if target['history_total'] is not none %} {{ t('task.preserved') }}{% endif %}</strong></div>
           <div class="metric"><small>{{ t('task.last_audit') }}</small><strong>{{ target['last_audit_at']|ago }}</strong></div>
         </div>
-        {% if target['attention'] %}<div class="notice error"><strong>{{ t('task.why_paused') }}</strong> {{ t('task.target.unbound') if not target['bound'] else ((target['last_detail']|msg) or t('task.target_attention')) }}<br><strong>{{ t('task.what_to_do') }}</strong> {{ t('task.bind_target') if not target['bound'] else (t('task.delete_guard_hint') if target['last_status'] == 'delete_guard' else t('task.retry_hint')) }}</div>{% elif target['source_failing'] %}<div class="notice warn">{{ t('task.target.source_failing_hint') }}</div>{% elif target['last_detail'] %}<div class="hint">{{ target['last_detail']|msg }}</div>{% endif %}
+        {% if target['attention'] %}<div class="notice error"><strong>{{ t('task.why_paused') }}</strong> {{ t('task.target.unbound') if not target['bound'] else ((target['last_detail']|msg) or t('task.target_attention')) }}<br><strong>{{ t('task.what_to_do') }}</strong> {{ t('task.bind_target') if not target['bound'] else (t('task.delete_guard_hint') if target['last_status'] == 'delete_guard' else t('task.retry_hint')) }}</div>{% elif target['source_failing'] %}<div class="notice warn">{{ t('task.target.source_failing_hint') }}</div>{% elif target['webhook_info'] %}<details class="notice {{ 'warn' if target['webhooks_found'] else 'info' }} webhook-notice"{% if target['webhooks_found'] %} open{% endif %}><summary>{{ t('task.webhook_check_found') if target['webhooks_found'] else t('task.webhook_check_summary') }}</summary><div class="webhook-body">{{ target['last_detail']|msg }}</div></details>{% elif target['last_detail'] %}<div class="hint">{{ target['last_detail']|msg }}</div>{% endif %}
         <div class="mono muted">{{ t('task.mirror_url') }} {{ target['main_url'] }}<br>{{ t('task.history_url') }} {{ target['history_url'] }}</div>
         <div class="actions">
           {% if not target['bound'] %}<form method="post" action="/targets/{{ target['id'] }}/bind" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit" class="small">{{ t('task.bind_target') }}</button></form>{% endif %}
-          <form method="post" action="/targets/{{ target['id'] }}/retry" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit" class="small">{{ t('common.action.retry') }}</button></form>
+          <form method="post" action="/targets/{{ target['id'] }}/retry" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit" class="{% if target['attention'] and target['bound'] %}small{% else %}secondary small{% endif %}">{{ t('common.action.retry') if target['attention'] else t('common.action.sync_now') }}</button></form>
           <form method="post" action="/targets/{{ target['id'] }}/audit" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit" class="secondary small">{{ t('common.action.audit') }}</button></form>
           <a class="btn secondary small" href="/logs?task_id={{ task['id'] }}">{{ t('task.view_log') }}</a>
         </div>
@@ -89,6 +91,29 @@
       {% else %}
       <div class="card empty">{{ t('task.no_targets') }}</div>
       {% endfor %}
+    </div>
+    <div id="add-target" class="card padded">
+      <details{% if add_target_open %} open{% endif %}>
+        <summary>{{ t('task.add_target') }}</summary>
+        <form method="post" action="/tasks/{{ task['id'] }}/targets" class="form">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <label class="field">{{ t('wizard.target_name') }}<input name="name" required value="{{ target_values['name'] }}"></label>
+          <label class="field">{{ t('wizard.mirror_url') }}<input name="main_url" required value="{{ target_values['main_url'] }}" class="mono"></label>
+          <label class="field">{{ t('wizard.history_url') }}<input name="history_url" required value="{{ target_values['history_url'] }}" class="mono"></label>
+          <label class="field">{{ t('wizard.target_credential') }}<select name="cred_id"><option value="">{{ t('wizard.credential_none') }}</option>{% for c in creds %}<option value="{{ c['id'] }}"{% if target_values['cred_id']|string == c['id']|string %} selected{% endif %}>{{ c['name'] }} · {{ c['kind']|cred_kind }}</option>{% endfor %}</select></label>
+          <div class="actions"><button type="submit">{{ t('task.add_target') }}</button></div>
+        </form>
+        {% if platforms %}
+        <h3>{{ t('wizard.mode_platform') }}</h3>
+        <form method="post" action="/tasks/{{ task['id'] }}/targets/provision" class="form" style="margin-top:20px">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <label class="field">{{ t('field.access') }}<select name="access_id" required><option value="">{{ t('wizard.select_platform') }}</option>{% for p in platforms %}<option value="{{ p['id'] }}"{% if provision_values['access_id']|string == p['id']|string %} selected{% endif %}>{{ p['label'] }}</option>{% endfor %}</select></label>
+          <label class="field">{{ t('field.owner') }}<input name="owner" required value="{{ provision_values['owner'] }}"></label>
+          <label class="field">{{ t('wizard.platform_repo_name') }}<input name="name" required value="{{ provision_values['name'] }}"></label>
+          <div class="actions"><button type="submit">{{ t('task.provision_bind') }}</button></div>
+        </form>
+        {% endif %}
+      </details>
     </div>
   </section>
 
@@ -137,30 +162,6 @@ git checkout -b restore {{ command['tag'] }}^{}
         {% set values = task_values %}{% set platform_managed = task['access_id'] is not none %}{% include "_task_fields.html" %}
         <div class="actions"><button type="submit">{{ t('common.action.save') }}</button></div>
       </form>
-    </details>
-  </section>
-
-  <section id="add-target" class="card padded">
-    <details{% if add_target_open %} open{% endif %}>
-      <summary>{{ t('task.add_target') }}</summary>
-      <form method="post" action="/tasks/{{ task['id'] }}/targets" class="form">
-        <input type="hidden" name="csrf" value="{{ csrf }}">
-        <label class="field">{{ t('wizard.target_name') }}<input name="name" required value="{{ target_values['name'] }}"></label>
-        <label class="field">{{ t('wizard.mirror_url') }}<input name="main_url" required value="{{ target_values['main_url'] }}" class="mono"></label>
-        <label class="field">{{ t('wizard.history_url') }}<input name="history_url" required value="{{ target_values['history_url'] }}" class="mono"></label>
-        <label class="field">{{ t('wizard.target_credential') }}<select name="cred_id"><option value="">{{ t('wizard.credential_none') }}</option>{% for c in creds %}<option value="{{ c['id'] }}"{% if target_values['cred_id']|string == c['id']|string %} selected{% endif %}>{{ c['name'] }} · {{ c['kind']|cred_kind }}</option>{% endfor %}</select></label>
-        <div class="actions"><button type="submit">{{ t('task.add_target') }}</button></div>
-      </form>
-      {% if platforms %}
-      <h3>{{ t('wizard.mode_platform') }}</h3>
-      <form method="post" action="/tasks/{{ task['id'] }}/targets/provision" class="form" style="margin-top:20px">
-        <input type="hidden" name="csrf" value="{{ csrf }}">
-        <label class="field">{{ t('field.access') }}<select name="access_id" required><option value="">{{ t('wizard.select_platform') }}</option>{% for p in platforms %}<option value="{{ p['id'] }}"{% if provision_values['access_id']|string == p['id']|string %} selected{% endif %}>{{ p['label'] }}</option>{% endfor %}</select></label>
-        <label class="field">{{ t('field.owner') }}<input name="owner" required value="{{ provision_values['owner'] }}"></label>
-        <label class="field">{{ t('field.target') }}<input name="name" required value="{{ provision_values['name'] }}"></label>
-        <div class="actions"><button type="submit">{{ t('task.provision_bind') }}</button></div>
-      </form>
-      {% endif %}
     </details>
   </section>
 </div>

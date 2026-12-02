@@ -549,6 +549,9 @@ def _access_settings(form: Any, current: dict | None = None) -> dict[str, object
 
     settings: dict[str, object] = {
         "cred_id": _cred_id(text("cred_id", str(current.get("cred_id", "")))),
+        "discover_enabled": _form_bool(
+            form.get("discover_enabled"), bool(current.get("discover_enabled", 1))
+        ),
         "scope_mode": text("scope_mode", str(current.get("scope_mode", "all"))),
         "owners": _form_list(
             form.get("owners") if form.get("owners") is not None else current.get("owners", [])
@@ -571,7 +574,7 @@ def _access_settings(form: Any, current: dict | None = None) -> dict[str, object
             if form.get("patterns") is not None
             else current.get("patterns", [])
         ),
-        "auto_enable": _form_bool(form.get("auto_enable"), bool(current.get("auto_enable", 1))),
+        "auto_enable": _form_bool(form.get("auto_enable"), bool(current.get("auto_enable", 0))),
         "detailed_default": _form_bool(
             form.get("detailed_default"), bool(current.get("detailed_default", 0))
         ),
@@ -598,6 +601,9 @@ def _access_draft(form: Any, current: dict | None = None) -> dict[str, object]:
         "cred_id": text(
             "cred_id", "" if current.get("cred_id") is None else str(current.get("cred_id"))
         ),
+        "discover_enabled": _form_bool(
+            form.get("discover_enabled"), bool(current.get("discover_enabled", 1))
+        ),
         "scope_mode": text("scope_mode", str(current.get("scope_mode", "all"))),
         "owners": _form_list(
             form.get("owners") if form.get("owners") is not None else current.get("owners", [])
@@ -620,7 +626,7 @@ def _access_draft(form: Any, current: dict | None = None) -> dict[str, object]:
             if form.get("patterns") is not None
             else current.get("patterns", [])
         ),
-        "auto_enable": _form_bool(form.get("auto_enable"), bool(current.get("auto_enable", 1))),
+        "auto_enable": _form_bool(form.get("auto_enable"), bool(current.get("auto_enable", 0))),
         "detailed_default": _form_bool(
             form.get("detailed_default"), bool(current.get("detailed_default", 0))
         ),
@@ -1003,7 +1009,11 @@ def create_app(config: Config, start_scheduler: bool = True) -> FastAPI:
                 response.headers.setdefault(header, value)
             return response
         finally:
-            if request.method == "POST" and request.url.path != "/lang":
+            if (
+                request.method == "POST"
+                and request.url.path != "/lang"
+                and not getattr(request.state, "skip_activity", False)
+            ):
                 _record_activity(request, _activity_name(request.url.path), status)
             reset_language(token)
 
@@ -1291,11 +1301,12 @@ def create_app(config: Config, start_scheduler: bool = True) -> FastAPI:
         add_values = {
             "name": str(form.get("name", "")),
             "cred_id": str(form.get("cred_id", "")),
+            "discover_enabled": _form_bool(form.get("discover_enabled"), True),
             "include_forks": _form_bool(form.get("include_forks"), False),
             "include_archived": _form_bool(form.get("include_archived"), True),
             "include_public": _form_bool(form.get("include_public"), True),
             "include_private": _form_bool(form.get("include_private"), True),
-            "auto_enable": _form_bool(form.get("auto_enable"), True),
+            "auto_enable": _form_bool(form.get("auto_enable"), False),
         }
         try:
             instance_id = _positive_int(raw_instance_id, "实例")
@@ -1386,7 +1397,8 @@ def create_app(config: Config, start_scheduler: bool = True) -> FastAPI:
             if form.get("name") is not None:
                 fields["name"] = _text(str(form.get("name")), "接入名称")
             store.update_access(access_id, **fields)
-            request.app.state.scheduler.trigger_discovery(access_id)
+            if fields.get("discover_enabled", True):
+                request.app.state.scheduler.trigger_discovery(access_id)
         except (ValueError, sqlite3.IntegrityError) as exc:
             return _platform_page(
                 request,
@@ -1406,12 +1418,24 @@ def create_app(config: Config, start_scheduler: bool = True) -> FastAPI:
     @app.post("/accesses/{access_id}/discover")
     def access_discover(request: Request, access_id: int, csrf: VerifiedToken):
         store = _store(request)
-        if store.get_access(access_id) is None:
+        access = store.get_access(access_id)
+        if access is None:
             raise HTTPException(
                 404,
                 translate(
                     "error.access_missing", language_for_cookie(request.cookies.get(LANG_COOKIE))
                 ),
+            )
+        if not access.get("discover_enabled", 1):
+            return _platform_page(
+                request,
+                csrf,
+                400,
+                error=translate(
+                    "error.discovery_disabled",
+                    language_for_cookie(request.cookies.get(LANG_COOKIE)),
+                ),
+                preview_access_id=access_id,
             )
         request.app.state.scheduler.trigger_discovery(access_id)
         return _redirect(f"/platforms?access_id={access_id}")

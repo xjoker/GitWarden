@@ -63,7 +63,7 @@ def test_discovery_deduplicates_by_instance_repository_and_counts_other_access(
     assert task["instance_id"] == instance
     assert task["access_id"] == access1
     assert task["platform_repo_id"] == 1
-    assert task["enabled"] == 1
+    assert task["enabled"] == 0
 
     second = discover(store, access2)
     assert second.created == []

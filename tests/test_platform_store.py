@@ -35,6 +35,7 @@ def test_t9_schema_contains_instances_accesses_extended_tasks_and_logs(tmp_path)
         "include_private",
         "rule_mode",
         "patterns",
+        "discover_enabled",
         "auto_enable",
         "detailed_default",
         "default_sync_interval_minutes",
@@ -104,7 +105,8 @@ def test_instance_and_access_crud_defaults_json_and_validation(tmp_path):
     assert access["include_private"] == 1
     assert access["rule_mode"] == "exclude"
     assert access["patterns"] == []
-    assert access["auto_enable"] == 1
+    assert access["discover_enabled"] == 1
+    assert access["auto_enable"] == 0
     assert access["detailed_default"] == 0
     assert access["default_sync_interval_minutes"] == 60
     assert access["discover_interval_minutes"] == 60

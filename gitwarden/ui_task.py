@@ -132,7 +132,10 @@ def _wizard_page(
     store = _store(request)
     values = task_values or _blank_task()
     targets = target_values or {"name": "", "main_url": "", "history_url": "", "cred_id": ""}
-    provision = provision_values or {"access_id": "", "owner": "", "name": ""}
+    platforms = _platform_choices(store)
+    provision = dict(provision_values or {"access_id": "", "owner": "", "name": ""})
+    if len(platforms) == 1 and not provision.get("access_id"):
+        provision["access_id"] = str(platforms[0]["id"])
     return _page(
         request,
         "task_form.html",
@@ -146,7 +149,7 @@ def _wizard_page(
         provision_values=provision,
         confirm_values=confirm_values or {"writer": False, "private": False, "no_ci": False},
         creds=_cred_summaries(store),
-        platforms=_platform_choices(store),
+        platforms=platforms,
         min_sync_minutes=store.min_sync_minutes,
     )
 
@@ -218,7 +221,13 @@ def _ref_count(archive: Path, prefix: str) -> int | None:
     return len(output.splitlines())
 
 
-def _target_view(data_dir: Path, task: dict[str, Any], target: dict[str, Any]) -> dict[str, Any]:
+def _target_view(
+    data_dir: Path,
+    task: dict[str, Any],
+    target: dict[str, Any],
+    *,
+    run_running: bool = False,
+) -> dict[str, Any]:
     archive = archive_path(data_dir, task)
     total = _ref_count(archive, "refs/preserved")
     confirmed = _ref_count(archive, f"refs/pushed/{target['id']}/history/")
@@ -227,6 +236,14 @@ def _target_view(data_dir: Path, task: dict[str, Any], target: dict[str, Any]) -
     else:
         history_count = f"{confirmed} / {total}"
     failing_source = task.get("last_status") == "failed" and target.get("last_status") == "ok"
+    detail = str(target.get("last_detail") or "")
+    webhook_info = bool(
+        "\x02provision.webhook_none" in detail
+        or "\x02provision.webhook_found" in detail
+        or "\x02provision.webhook_notice" in detail
+    )
+    webhooks_found = "\x02provision.webhook_found" in detail
+    pending = False
     if not target.get("bound"):
         status_key, status_class = "task.target.unbound", "warn"
     elif failing_source:
@@ -235,8 +252,12 @@ def _target_view(data_dir: Path, task: dict[str, Any], target: dict[str, Any]) -
         status_key, status_class = "task.target.healthy", "ok"
     elif target.get("last_status"):
         status_key, status_class = "task.target.failed", "error"
+    elif run_running:
+        status_key, status_class = "task.target.syncing", "info"
+        pending = True
     else:
-        status_key, status_class = "task.target.not_synced", "warn"
+        status_key, status_class = "task.target.not_synced", "info"
+        pending = True
     return {
         **target,
         "status_key": status_key,
@@ -244,7 +265,17 @@ def _target_view(data_dir: Path, task: dict[str, Any], target: dict[str, Any]) -
         "history_count": history_count,
         "history_total": total,
         "history_confirmed": confirmed,
-        "attention": status_key not in {"task.target.healthy", "task.target.source_failing"},
+        "attention": status_key
+        not in {
+            "task.target.healthy",
+            "task.target.source_failing",
+            "task.target.syncing",
+            "task.target.not_synced",
+        },
+        "pending": pending,
+        "syncing": status_key == "task.target.syncing",
+        "webhook_info": webhook_info,
+        "webhooks_found": webhooks_found,
         "source_failing": failing_source,
     }
 
@@ -319,9 +350,13 @@ def detail_page(
         }
         for row in raw_targets
     ]
-    targets = [_target_view(request.app.state.data_dir, task, row) for row in safe_targets]
-    events = [_event_view(row, safe_targets) for row in store.list_events(task_id)]
     runs = store.list_runs(task_id)
+    run_running = bool(runs and not runs[0].get("finished_at"))
+    targets = [
+        _target_view(request.app.state.data_dir, task, row, run_running=run_running)
+        for row in safe_targets
+    ]
+    events = [_event_view(row, safe_targets) for row in store.list_events(task_id)]
     effective = float(request.app.state.scheduler.effective_interval(task))
     configured = float(task.get("interval_minutes") or 0)
     failure_count = int(task.get("consecutive_failures") or 0)
@@ -359,6 +394,10 @@ def detail_page(
     resolved_task_values = task_values or _task_values_from_row(task)
     if task_values is None and task.get("access_id") and source_cred_id is not None:
         resolved_task_values["source_cred_id"] = str(source_cred_id)
+    platforms = _platform_choices(store)
+    resolved_provision = dict(provision_values or {"access_id": "", "owner": "", "name": ""})
+    if len(platforms) == 1 and not resolved_provision.get("access_id"):
+        resolved_provision["access_id"] = str(platforms[0]["id"])
     return _page(
         request,
         "task_detail.html",
@@ -370,12 +409,12 @@ def detail_page(
         events=events,
         runs=runs,
         creds=_cred_summaries(store),
-        platforms=_platform_choices(store),
+        platforms=platforms,
         task_values=resolved_task_values,
         target_values=target_values
         or {"name": "", "main_url": "", "history_url": "", "cred_id": ""},
         target_edit=target_edit,
-        provision_values=provision_values or {"access_id": "", "owner": "", "name": ""},
+        provision_values=resolved_provision,
         edit_open=edit_open,
         add_target_open=add_target_open,
         min_sync_minutes=store.min_sync_minutes,
@@ -442,15 +481,22 @@ def register(app: FastAPI) -> None:
     @app.get("/tasks/new", response_class=HTMLResponse)
     def task_new_form(request: Request, csrf: CsrfToken):
         query = request.query_params
+        raw_mode = query.get("mode")
+        if raw_mode is None:
+            default_mode = "platform" if _platform_choices(_store(request)) else "manual"
+        else:
+            default_mode = _mode(raw_mode)
         return _wizard_page(
             request,
             csrf,
             step=_step(query.get("step")),
-            mode=_mode(query.get("mode")),
+            mode=default_mode,
         )
 
     @app.post("/tasks/new", response_class=HTMLResponse)
     async def task_new_submit(request: Request, csrf: VerifiedToken):
+        # Only record a task.create audit entry when the task is actually created in DB.
+        request.state.skip_activity = True
         form = await request.form()
         store = _store(request)
         step = _step(form.get("step"))
@@ -557,6 +603,7 @@ def register(app: FastAPI) -> None:
                 provision_values=provision_values,
                 confirm_values=confirm_values,
             )
+        request.state.skip_activity = False
         return _redirect(f"/tasks/{task_id}")
 
     @app.get("/tasks/{task_id}", response_class=HTMLResponse)

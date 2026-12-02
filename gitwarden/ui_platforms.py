@@ -112,6 +112,7 @@ def _access_form(access: dict[str, Any] | None, draft: dict[str, Any] | None) ->
     values: dict[str, Any] = {
         "name": "",
         "cred_id": "",
+        "discover_enabled": True,
         "scope_mode": "all",
         "owners_text": "",
         "include_forks": False,
@@ -120,7 +121,7 @@ def _access_form(access: dict[str, Any] | None, draft: dict[str, Any] | None) ->
         "include_private": True,
         "rule_mode": "exclude",
         "patterns_text": "",
-        "auto_enable": True,
+        "auto_enable": False,
         "detailed_default": False,
         "default_sync_interval_minutes": "60",
         "discover_interval_minutes": "60",
@@ -133,11 +134,12 @@ def _access_form(access: dict[str, Any] | None, draft: dict[str, Any] | None) ->
     values["owners_text"] = _lines(values.get("owners", []))
     values["patterns_text"] = _lines(values.get("patterns", []))
     for key, default in (
+        ("discover_enabled", True),
         ("include_forks", False),
         ("include_archived", True),
         ("include_public", True),
         ("include_private", True),
-        ("auto_enable", True),
+        ("auto_enable", False),
         ("detailed_default", False),
     ):
         values[key] = _bool(values.get(key), default)
@@ -307,11 +309,12 @@ def platform_page(
     default_add_access = {
         "name": "",
         "cred_id": "",
+        "discover_enabled": True,
         "include_forks": False,
         "include_archived": True,
         "include_public": True,
         "include_private": True,
-        "auto_enable": True,
+        "auto_enable": False,
     }
     if add_access_values:
         default_add_access.update(add_access_values)

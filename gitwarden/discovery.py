@@ -33,6 +33,7 @@ class DiscoveryResult:
 
 
 _ACCESS_SETTINGS = {
+    "discover_enabled",
     "scope_mode",
     "owners",
     "include_forks",
@@ -282,6 +283,8 @@ def discover(store: Store, access_id: int) -> DiscoveryResult:
     access = store.get_access(access_id)
     if not access:
         raise ValueError(msg("error.access_missing"))
+    if not access.get("discover_enabled", 1):
+        return DiscoveryResult()
     instance = store.get_instance(access["instance_id"])
     if not instance:
         raise ValueError(msg("error.instance_missing"))
@@ -315,6 +318,8 @@ def preview(
     if not instance:
         raise ValueError(msg("error.instance_missing"))
     effective = _merged_access(access, draft_settings)
+    if not effective.get("discover_enabled", 1):
+        return DiscoveryResult()
     client = client_from_store(store, access_id)
     repos = _list_repos(client, effective)
     result, _, _ = _plan(store.list_tasks(), repos, effective, instance, access_id)

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ t('logs.title') }}{% endblock %}
 {% block content %}
-<style>.run{border-bottom:1px solid #EEF1EE}.run-summary{display:flex;flex-wrap:wrap;align-items:center;gap:14px}.run-time{width:170px}.run-title{flex:1 1 260px;min-width:0}</style>
+<style>.run{border-bottom:1px solid #EEF1EE}.run-summary{display:flex;flex-wrap:wrap;align-items:center;gap:14px}details.run>summary:after{content:none}.run-time,.log-time{white-space:nowrap;flex:none}.run-title{flex:1 1 260px;min-width:0}</style>
 <header class="page-header"><div>
   <h1>{{ t('logs.title') }}</h1>
   <p class="muted">{{ t('logs.description') }}</p>
@@ -49,7 +49,7 @@
         <span class="mono muted run-time">{{ (run['finished_at'] or run['started_at'])|ts }}</span>
         <span class="pill {{ run['status'] or 'info' }}">{{ t(run['status_key']) }}</span>
         <div class="run-title"><strong>{{ run['task_name'] }}</strong><br>
-        <span class="muted">{{ run['message'] or t('logs.no_message') }} · {{ t('logs.seconds', value=run['duration']) }}</span></div>
+        <span class="muted">{{ run['message'] or t(run['fallback_label_key']) }} · {{ t('logs.seconds', value=run['duration']) }}</span></div>
         <span class="btn secondary small">{{ t('logs.show_log') }}</span>
       </summary>
       <div class="detail-body stack">
@@ -58,7 +58,7 @@
         <h2>{{ t('logs.steps') }}</h2>
         {% if run['steps'] %}
         <div class="table-wrap"><table class="tbl"><thead><tr><th>{{ t('logs.time') }}</th><th>{{ t('logs.step') }}</th><th>{{ t('logs.message') }}</th><th>{{ t('logs.duration') }}</th></tr></thead><tbody>
-          {% for step in run['steps'] %}<tr><td class="mono">{{ step['at']|ts }}</td><td>{{ t('logs.step.' + step['step']) }}{% if step['target_name'] %} · {{ step['target_name'] }}{% endif %}</td><td>{{ step['message'] or '' }}</td><td>{% if step['duration'] is not none %}{{ t('logs.seconds', value=step['duration']) }}{% else %}—{% endif %}</td></tr>{% endfor %}
+          {% for step in run['steps'] %}<tr><td class="mono log-time">{{ step['at']|ts }}</td><td>{{ t('logs.step.' + step['step']) }}{% if step['target_name'] %} · {{ step['target_name'] }}{% endif %}</td><td>{{ step['message'] or '' }}</td><td>{% if step['duration'] is not none %}{{ t('logs.seconds', value=step['duration']) }}{% else %}—{% endif %}</td></tr>{% endfor %}
         </tbody></table></div>
         {% else %}<p class="empty">{{ t('logs.no_steps') }}</p>{% endif %}
 
@@ -78,7 +78,7 @@
     </details>
     {% else %}<p class="empty">{{ t('logs.empty_runs') }}</p>{% endfor %}
     <div class="pagination">
-      <span>{{ t('logs.showing', start=range_start, end=range_end, total=total, kind=t('logs.runs')) }} · {{ t('logs.retained', days=retention_days) }}</span>
+      <span>{% if total %}{{ t('logs.showing', start=range_start, end=range_end, total=total, kind=t('logs.runs')) }}{% else %}{{ t('logs.zero_runs') }}{% endif %} · {{ t('logs.retained', days=retention_days) }}</span>
       <span>{% if previous_url %}<a class="btn secondary small" href="{{ previous_url }}">{{ t('logs.previous') }}</a>{% endif %} {% if next_url %}<a class="btn secondary small" href="{{ next_url }}">{{ t('logs.next') }}</a>{% endif %}</span>
     </div>
   </section>
@@ -105,10 +105,10 @@
 
   <section class="card table-wrap" aria-label="{{ t('logs.activity') }}">
     <table class="tbl"><thead><tr><th>{{ t('logs.time') }}</th><th>{{ t('logs.action') }}</th><th>{{ t('logs.object') }}</th><th>{{ t('logs.details') }}</th><th>{{ t('logs.from') }}</th></tr></thead><tbody>
-      {% for item in activity %}<tr><td class="mono">{{ item['at']|ts }}</td><td>{% if item['action_key'] %}{{ t(item['action_key']) }}{% else %}{{ item['action'] }}{% endif %}</td><td>{{ item['object'] or '—' }}</td><td class="muted">{{ item['detail'] or '—' }}</td><td class="mono">{{ item['ip'] or '—' }}</td></tr>
+      {% for item in activity %}<tr><td class="mono log-time">{{ item['at']|ts }}</td><td>{% if item['action_key'] %}{{ t(item['action_key']) }}{% else %}{{ item['action'] }}{% endif %}</td><td>{{ item['object'] or '—' }}</td><td class="muted">{{ item['detail'] or '—' }}</td><td class="mono">{{ item['ip'] or '—' }}</td></tr>
       {% else %}<tr><td colspan="5" class="empty">{{ t('logs.empty_activity') }}</td></tr>{% endfor %}
     </tbody></table>
-    <div class="pagination"><span>{{ t('logs.showing', start=range_start, end=range_end, total=total, kind=t('logs.activity')) }} · {{ t('logs.retained', days=retention_days) }}</span><span>{% if previous_url %}<a class="btn secondary small" href="{{ previous_url }}">{{ t('logs.previous') }}</a>{% endif %} {% if next_url %}<a class="btn secondary small" href="{{ next_url }}">{{ t('logs.next') }}</a>{% endif %}</span></div>
+    <div class="pagination"><span>{% if total %}{{ t('logs.showing', start=range_start, end=range_end, total=total, kind=t('logs.activity')) }}{% else %}{{ t('logs.zero_activity') }}{% endif %} · {{ t('logs.retained', days=retention_days) }}</span><span>{% if previous_url %}<a class="btn secondary small" href="{{ previous_url }}">{{ t('logs.previous') }}</a>{% endif %} {% if next_url %}<a class="btn secondary small" href="{{ next_url }}">{{ t('logs.next') }}</a>{% endif %}</span></div>
   </section>
 </section>
 {% endif %}

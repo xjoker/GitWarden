@@ -2,7 +2,7 @@
 {% block title %}{{ t('creds.title') }}{% endblock %}
 {% block content %}
 <style>
-.cred-table{overflow:hidden}.cred-secret{color:var(--muted)}.cred-form{max-width:860px}.kind-switch{display:flex;flex-wrap:wrap;gap:4px;padding:4px;background:#EEF1EE;border-radius:10px;align-self:flex-start}.kind-switch label{display:flex;align-items:center;min-height:40px;padding:0 16px;border-radius:8px;color:var(--muted);font-size:14px;cursor:pointer}.kind-switch label:has(input:checked){background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(23,32,28,.12)}.kind-switch input{position:absolute;opacity:0;pointer-events:none}.cred-create-form:has(input[name=kind][value=https]:checked) .cred-ssh-fields,.cred-create-form:has(input[name=kind][value=ssh]:checked) .cred-https-fields{display:none}.cred-fields{display:grid;gap:12px}.ref-list{display:flex;flex-wrap:wrap;gap:4px 12px;color:var(--muted);font-size:13px}.ref-list span{white-space:nowrap}.cred-delete{min-height:36px}.cred-delete[disabled]{cursor:not-allowed}.cred-add{display:flex;flex-direction:column;gap:18px}
+.cred-table{overflow:hidden}.cred-secret{color:var(--muted);white-space:nowrap}.cred-form{max-width:860px}.kind-switch{display:flex;flex-wrap:wrap;gap:4px;padding:4px;background:#EEF1EE;border-radius:10px;align-self:flex-start}.kind-switch label{display:flex;align-items:center;min-height:40px;padding:0 16px;border-radius:8px;color:var(--muted);font-size:14px;cursor:pointer}.kind-switch label:has(input:checked){background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(23,32,28,.12)}.kind-switch input{position:absolute;opacity:0;pointer-events:none}.cred-create-form:has(input[name=kind][value=https]:checked) .cred-ssh-fields,.cred-create-form:has(input[name=kind][value=ssh]:checked) .cred-https-fields{display:none}.cred-fields{display:grid;gap:12px}.ref-list{display:flex;flex-wrap:wrap;gap:4px 12px;color:var(--muted);font-size:13px}.ref-list span{white-space:nowrap}.cred-delete{min-height:36px}.cred-delete[disabled]{cursor:not-allowed}.cred-add{display:flex;flex-direction:column;gap:18px}
 </style>
 
 <header>
@@ -24,7 +24,7 @@
         <td style="font-weight:600">{{ credential.name }}</td>
         <td><span class="pill{% if credential.kind == 'https' %} info{% endif %}">{{ t('creds.kind.' ~ credential.kind) }}</span></td>
         <td class="mono">{{ credential.username or t('creds.no_account') }}</td>
-        <td class="cred-secret">{% if credential.kind == 'ssh' %}{{ t('creds.saved_key') }}{% else %}{{ t('creds.saved_hidden') }}{% endif %}</td>
+        <td class="cred-secret status-cell">{% if credential.kind == 'ssh' %}{{ t('creds.saved_key') }}{% else %}{{ t('creds.saved_hidden') }}{% endif %}</td>
         <td>
           {% if references %}
           <div class="ref-list">

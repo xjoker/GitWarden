@@ -1,6 +1,10 @@
 {% extends "base.html" %}
 {% block title %}{{ t('tasks.title') }}{% endblock %}
 {% block content %}
+<style>
+.tasks-bulk-form:not(:has(input[name="task_ids"]:checked)) .bulk-bar button{opacity:.5;background:var(--bg);color:var(--muted);border-color:var(--line)}
+.tasks-bulk-form:not(:has(input[name="task_ids"]:checked)) .bulk-bar button:hover{opacity:.75}
+</style>
 <header class="page-header">
   <div>
     <h1>{{ t('tasks.title') }}</h1>
@@ -49,7 +53,7 @@
   {% if search or selected_status or managed or backup %}<a class="btn secondary small" href="/tasks">{{ t('tasks.filters.clear') }}</a>{% endif %}
 </form>
 
-<form method="post" action="/tasks/bulk">
+<form method="post" action="/tasks/bulk" class="tasks-bulk-form">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <section aria-label="{{ t('tasks.table.label') }}" class="card table-wrap">
     <table class="tbl">
@@ -114,14 +118,16 @@
     </table>
     <div class="pagination">
       <span>{{ t('tasks.pagination.summary', start=page_start, end=page_end, total=total) }}</span>
+      {% if pages > 1 %}
       <div class="actions">
         {% if previous_url %}<a class="btn secondary small" href="{{ previous_url }}">{{ t('tasks.pagination.previous') }}</a>{% else %}<span class="btn secondary small" aria-disabled="true">{{ t('tasks.pagination.previous') }}</span>{% endif %}
         {% if next_url %}<a class="btn secondary small" href="{{ next_url }}">{{ t('tasks.pagination.next') }}</a>{% else %}<span class="btn secondary small" aria-disabled="true">{{ t('tasks.pagination.next') }}</span>{% endif %}
       </div>
+      {% endif %}
     </div>
   </section>
 
-  <div class="actions" style="margin-top:12px">
+  <div class="actions bulk-bar" style="margin-top:12px">
     <span class="muted">{{ t('tasks.bulk.hint') }}</span>
     <button type="submit" name="action" value="run" class="small">{{ t('common.action.run_now') }}</button>
     <button type="submit" name="action" value="enable" class="secondary small">{{ t('common.action.enable') }}</button>

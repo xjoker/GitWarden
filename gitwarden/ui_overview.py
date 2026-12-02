@@ -402,7 +402,11 @@ def _overview_context(request: Request, store: Store) -> dict[str, Any]:
                 if row["enabled"] and row["complete"] and not row["attention"]
             ),
             "attention": len(attention),
-            "incomplete": sum(1 for row in summaries if not row["complete"]),
+            "incomplete": sum(
+                1
+                for row in summaries
+                if row["enabled"] and row["managed_state"] != "excluded" and not row["complete"]
+            ),
         },
     }
 

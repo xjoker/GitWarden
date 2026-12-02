@@ -212,7 +212,7 @@ class Scheduler:
         items.extend(
             _WorkItem("access", access["id"], self._access_due(access, now))
             for access in self.store.list_accesses()
-            if self._access_due(access, now) <= now
+            if access.get("discover_enabled", 1) and self._access_due(access, now) <= now
         )
         return sorted(items, key=lambda item: item.due_at)
 
@@ -324,7 +324,7 @@ class Scheduler:
 
     def _finish_access(self, access_id: int, duration: float, error: Exception | None) -> None:
         access = self.store.get_access(access_id)
-        if access is None:
+        if access is None or not access.get("discover_enabled", 1):
             return
         success = error is None
         durations = list(access.get("recent_durations") or [])
@@ -357,7 +357,11 @@ class Scheduler:
         for task in self.store.list_tasks():
             if task["enabled"]:
                 due.append(self._task_due(task, now))
-        due.extend(self._access_due(access, now) for access in self.store.list_accesses())
+        due.extend(
+            self._access_due(access, now)
+            for access in self.store.list_accesses()
+            if access.get("discover_enabled", 1)
+        )
         if not due:
             return 0.0
         return max(0.0, max((now - value).total_seconds() for value in due))

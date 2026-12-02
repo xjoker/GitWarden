@@ -92,7 +92,7 @@
           <td>
             <a href="/tasks/{{ row.id }}" style="font-weight:600">{{ row.name }}</a>
             <div class="mono muted">{{ row.source_url }}</div>
-            {% if not row.complete %}<span class="pill warn">{{ t('tasks.status.incomplete') }}</span>{% endif %}
+            {% if not row.enabled %}<span class="pill">{{ t('tasks.status.disabled') }}</span>{% elif not row.complete %}<span class="pill warn">{{ t('tasks.status.incomplete') }}</span>{% endif %}
           </td>
           <td>
             {% for target in row.targets %}

@@ -7,12 +7,13 @@
 .wizard-targets label.card{cursor:pointer}
 .wizard-targets:has(input[name="mode"][value="platform"]:checked) label.card:has(input[value="platform"]),
 .wizard-targets:has(input[name="mode"][value="manual"]:checked) label.card:has(input[value="manual"]){border-color:var(--green);background:#E3F1EC}
+.wizard-actions{justify-content:space-between;flex-direction:row-reverse}
 </style>
 <div class="wizard stack">
   <header class="page-header">
     <div>
       <h1>{{ t('wizard.title') }}</h1>
-      <p>{{ t('wizard.subtitle') }} <a href="/platforms">{{ t('wizard.platform_link') }}</a>.</p>
+      <p>{{ t('wizard.subtitle') }}{% if lang != 'zh_CN' %} {% endif %}<a href="/platforms">{{ t('wizard.platform_link') }}</a>{{ t('wizard.subtitle_end') }}</p>
     </div>
   </header>
 
@@ -88,7 +89,7 @@
             <label class="field">{{ t('field.owner') }}
               <input name="owner" value="{{ provision_values['owner'] }}">
             </label>
-            <label class="field">{{ t('field.target') }}
+            <label class="field">{{ t('wizard.platform_repo_name') }}
               <input name="provision_name" value="{{ provision_values['name'] }}">
               <span class="hint">{{ t('wizard.platform_name_hint') }}</span>
             </label>
@@ -115,9 +116,9 @@
           </div>
         </div>
 
-        <div class="actions" style="justify-content:space-between">
-          <button type="submit" class="secondary" name="back" value="1" formnovalidate>{{ t('wizard.back') }}</button>
+        <div class="actions wizard-actions">
           <button type="submit">{{ t('wizard.next_review') }}</button>
+          <button type="submit" class="secondary" name="back" value="1" formnovalidate>{{ t('wizard.back') }}</button>
         </div>
 
       {% else %}
@@ -159,9 +160,9 @@
           <label class="chk"><input type="checkbox" name="confirm_no_ci" value="on"{% if confirm_values['no_ci'] %} checked{% endif %}> {{ t('wizard.prerequisite_no_ci') }}</label>
         </fieldset>
         <p class="hint">{{ t('wizard.review_hint') }}</p>
-        <div class="actions" style="justify-content:space-between">
-          <button type="submit" class="secondary" name="back" value="1" formnovalidate>{{ t('wizard.back') }}</button>
+        <div class="actions wizard-actions">
           <button type="submit">{{ t('wizard.create_run') }}</button>
+          <button type="submit" class="secondary" name="back" value="1" formnovalidate>{{ t('wizard.back') }}</button>
         </div>
       {% endif %}
     </form>
